@@ -1,6 +1,12 @@
 name: ConSoul Editorial — deploy
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/consoul-editorial.yml'
+      - 'editorial/*.mjs'
+      - 'editorial/schema.sql'
 permissions:
   contents: read
 concurrency:
