@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {fragments,render,validate,categories,validImage} from "./render.mjs";
+import {allowed,edition} from "./core.mjs";
+import {b64} from "./publisher.mjs";
+import worker from "./worker.mjs";
+const a=JSON.parse(readFileSync(new URL("articles.json",import.meta.url),"utf8"));
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+test("Five categories and valid catalog",()=>{assert.equal(categories.length,5);assert.ok(validate(a).length>=11);assert.equal(new Set(a.map(x=>x.id)).size,a.length)});
+test("Render is idempotent and preserves audio code",()=>{assert.equal(render(html,a),html);const extra={id:"new-article",category:1,title:"<unsafe>",body:"one <script>\n\ntwo",updated:1,revision:"test",images:[{path:"journal-media/new-article/0123456789abcdef0123.jpg",caption:"<img>"}]};const next=render(html,[extra,...a]);assert.ok(next.includes("&lt;unsafe&gt;"));assert.ok(next.includes("&lt;script&gt;"));assert.ok(next.includes("journal-media/new-article/0123456789abcdef0123.jpg"));assert.equal(next.split("<script>")[1],html.split("<script>")[1]);assert.equal(render(next,a),html)});
+test("Reject missing markers, duplicate articles and unsafe image paths",()=>{assert.throws(()=>render("<html>",a));assert.throws(()=>validate([...a,a[0]]));assert.equal(validImage("../private.jpg"),false)});
+test("Author allowlist and text input",()=>{assert.equal(allowed("123",123),true);assert.equal(allowed("123",124),false);assert.ok(edition(["Header\n"+"a".repeat(50)]));assert.equal(b64(Uint8Array.of(0,1,255)),"AAH/")});
+test("Health and webhook access control",async()=>{assert.equal((await worker.fetch(new Request("https://test/health"),{})).status,200);assert.equal((await worker.fetch(new Request("https://test/telegram",{method:"POST",body:"{}"}),{TELEGRAM_WEBHOOK_SECRET:"secret"})).status,403);const x=await worker.fetch(new Request("https://test/telegram",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":"secret"},body:JSON.stringify({message:{chat:{type:"group"},from:{id:123}}})}),{TELEGRAM_WEBHOOK_SECRET:"secret"});assert.equal(x.status,200)});

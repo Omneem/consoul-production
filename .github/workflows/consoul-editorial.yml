@@ -1,0 +1,27 @@
+name: ConSoul Editorial — deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: consoul-editorial-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test editorial/editorial.test.mjs
+      - name: Deploy and register webhook
+        run: node editorial/deploy.mjs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: '21c1255853e798869751bd968f9b970b'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.CS_TELEGRAM_BOT_TOKEN }}
+          JOURNAL_GITHUB_TOKEN: ${{ secrets.CS_JOURNAL_GITHUB_TOKEN }}
+          EDITOR_IDS: ${{ secrets.CS_EDITOR_IDS }}
